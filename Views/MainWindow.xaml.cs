@@ -157,7 +157,6 @@ namespace BookWriter.Views
             _clock?.Stop();
             base.OnClosed(e);
         }
-    }
 
         // ── Search / Replace ─────────────────────────────────────────
 
@@ -329,3 +328,4 @@ namespace BookWriter.Views
         }
 
     }
+}
