@@ -1,0 +1,32 @@
+name: Build BookWriter for Windows
+on:
+  push:
+    branches: [build/windows-x64]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish standalone Windows x64 build
+        shell: pwsh
+        run: |
+          dotnet publish ./BookWriter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "$env:RUNNER_TEMP/BookWriter-win-x64"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Get-Item "$env:RUNNER_TEMP/BookWriter-win-x64/BookWriter.exe" -ErrorAction Stop
+          if ($exe.Length -lt 1MB) { throw 'Unexpectedly small standalone executable' }
+          Get-FileHash $exe.FullName -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BookWriter-win-x64
+          path: ${{ runner.temp }}/BookWriter-win-x64/
+          if-no-files-found: error
+          retention-days: 30
