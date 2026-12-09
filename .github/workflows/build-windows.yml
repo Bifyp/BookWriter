@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
+      - name: Test manuscript imports
+        run: dotnet run --project verification/ImportSmoke.csproj -c Release -p:PublishSingleFile=false -p:SelfContained=false -p:PublishReadyToRun=false
       - name: Publish standalone Windows x64 build
         shell: pwsh
         run: |

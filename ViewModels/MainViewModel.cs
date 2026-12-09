@@ -198,27 +198,37 @@ namespace BookWriter.ViewModels
 
         private void ExecuteOpen(object? _)
         {
-            if (IsDirty && !ConfirmDiscard()) return;
             var dlg = new OpenFileDialog
             {
-                Filter = "Book Project (*.bookproject)|*.bookproject",
-                Title  = "Открыть книгу"
+                Filter = "Все поддерживаемые форматы|*.bookproject;*.docx;*.rtf;*.txt;*.md;*.markdown|" +
+                         "Проекты BookWriter (*.bookproject)|*.bookproject|" +
+                         "Документы Word (*.docx)|*.docx|Форматированный текст (*.rtf)|*.rtf|" +
+                         "Текст (*.txt)|*.txt|Markdown (*.md;*.markdown)|*.md;*.markdown",
+                Title = "Открыть книгу или импортировать рукопись",
+                CheckFileExists = true
             };
             if (dlg.ShowDialog() != true) return;
+            if (IsDirty && !ConfirmDiscard()) return;
+            var isProject = ManuscriptImportService.IsProject(dlg.FileName);
             try
             {
+                // Only replace the current book and autosave after the full read succeeds.
+                var next = isProject ? _projectService.LoadWithRecovery(dlg.FileName)
+                    : new ManuscriptImportService().Import(dlg.FileName);
                 _autoSave.Detach();
-                _book = _projectService.LoadWithRecovery(dlg.FileName);
-                IsDirty = false;
+                Book = next;
                 LoadChapters();
-                _autoSave.Attach(_book, dlg.FileName);
+                IsDirty = !isProject;
+                if (isProject) _autoSave.Attach(Book, dlg.FileName);
                 OnPropertyChanged(nameof(BookTitle));
-                StatusText = $"// OPENED: {System.IO.Path.GetFileName(dlg.FileName)}";
+                OnPropertyChanged(nameof(BookAuthor));
+                StatusText = isProject ? $"// OPENED: {System.IO.Path.GetFileName(dlg.FileName)}"
+                    : "// IMPORTED · Ctrl+S: сохранить как отдельный проект";
                 RefreshDbStats();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Ошибка открытия:\n{ex.Message}", "Error",
+                MessageBox.Show($"Ошибка открытия:\n{ex.Message}", "BookWriter",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -233,15 +243,22 @@ namespace BookWriter.ViewModels
         {
             var dlg = new SaveFileDialog
             {
-                Filter   = "Book Project (*.bookproject)|*.bookproject",
+                Filter = "Book Project (*.bookproject)|*.bookproject",
+                DefaultExt = ".bookproject",
+                AddExtension = true,
                 FileName = _book.Title
             };
             if (dlg.ShowDialog() != true) return;
-            SaveToFile(dlg.FileName);
-            _autoSave.Attach(_book, dlg.FileName);
+            if (!ManuscriptImportService.IsProject(dlg.FileName))
+            {
+                MessageBox.Show("Сохраните рукопись как отдельный файл .bookproject. Исходник не изменён.",
+                    "BookWriter", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (SaveToFile(dlg.FileName)) _autoSave.Attach(_book, dlg.FileName);
         }
 
-        private void SaveToFile(string path)
+        private bool SaveToFile(string path)
         {
             try
             {
@@ -250,11 +267,13 @@ namespace BookWriter.ViewModels
                 try { _repo.UpsertBook(_book); RefreshDbStats(); } catch { }
                 IsDirty = false;
                 StatusText = $"// SAVED: {System.IO.Path.GetFileName(path)}";
+                return true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"Ошибка сохранения:\n{ex.Message}", "Error",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
         }
 

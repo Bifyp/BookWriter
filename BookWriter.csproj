@@ -27,6 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="verification/**/*.cs" />
     <Resource Include="Resources\**\*" />
   </ItemGroup>
 </Project>

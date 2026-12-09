@@ -16,6 +16,9 @@
     </Window.Resources>
 
     <Window.InputBindings>
+        <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding NewCommand}"/>
+        <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}"/>
+        <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCommand}"/>
         <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding OpenFindCommand}"/>
     </Window.InputBindings>
 
