@@ -1,6 +1,5 @@
 using Newtonsoft.Json;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Documents;
 
@@ -38,32 +37,8 @@ namespace BookWriter.Models
         public string GetPlainText()
         {
             if (Document == null) return string.Empty; // Document not loaded yet — never return raw Base64
-            var sb = new StringBuilder();
-            foreach (var block in Document.Blocks)
-            {
-                if (block is Paragraph para)
-                {
-                    foreach (var inline in para.Inlines)
-                        if (inline is Run run) sb.Append(run.Text);
-                    sb.AppendLine();
-                }
-                else if (block is List list)
-                {
-                    foreach (var item in list.ListItems)
-                        foreach (var b in item.Blocks)
-                            if (b is Paragraph p)
-                            {
-                                foreach (var i in p.Inlines)
-                                    if (i is Run r) sb.Append("• " + r.Text);
-                                sb.AppendLine();
-                            }
-                }
-                else if (block is BlockUIContainer bc)
-                {
-                    sb.AppendLine("[IMAGE]");
-                }
-            }
-            return sb.ToString();
+            // TextRange reads nested RTF spans (bold, italic, hyperlinks, lists) as well as plain Runs.
+            return new TextRange(Document.ContentStart, Document.ContentEnd).Text;
         }
 
         public string GetPreview(int maxChars = 160)
