@@ -12,7 +12,7 @@
     <SolidColorBrush x:Key="CardBackground"            Color="#120A22"/>
     <SolidColorBrush x:Key="PanelBackground"           Color="#0E081D"/>
     <SolidColorBrush x:Key="PrimaryText"               Color="#FFD6F0"/>
-    <SolidColorBrush x:Key="SecondaryText"             Color="#6A3060"/>
+    <SolidColorBrush x:Key="SecondaryText"             Color="#BB8BAB"/>
     <SolidColorBrush x:Key="StatusBarText"             Color="#FF007A"/>
     <SolidColorBrush x:Key="AccentText"                Color="#FF007A"/>
     <SolidColorBrush x:Key="NeonCyan"                  Color="#00FFCC"/>

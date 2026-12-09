@@ -25,44 +25,44 @@
         <Border DockPanel.Dock="Top"
                 Background="{DynamicResource MenuBackground}"
                 BorderBrush="{DynamicResource SeparatorBrush}"
-                BorderThickness="0,0,0,1">
+                BorderThickness="0,0,0,1" Padding="8,4">
             <Menu Background="Transparent">
                 <Menu.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                 </Menu.ItemsPanel>
 
-                <MenuItem Header="[ FILE ]" Foreground="{DynamicResource NeonCyan}"
-                          FontFamily="Consolas" FontSize="12" FontWeight="Bold">
-                    <MenuItem Header="▸ NEW"            Command="{Binding NewCommand}"        InputGestureText="Ctrl+N"/>
-                    <MenuItem Header="▸ OPEN…"          Command="{Binding OpenCommand}"       InputGestureText="Ctrl+O"/>
+                <MenuItem Header="_File" Foreground="{DynamicResource NeonCyan}"
+                          FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold">
+                    <MenuItem Header="New book"            Command="{Binding NewCommand}"        InputGestureText="Ctrl+N"/>
+                    <MenuItem Header="Open…"          Command="{Binding OpenCommand}"       InputGestureText="Ctrl+O"/>
                     <Separator/>
-                    <MenuItem Header="▸ SAVE"           Command="{Binding SaveCommand}"       InputGestureText="Ctrl+S"/>
-                    <MenuItem Header="▸ SAVE AS…"       Command="{Binding SaveAsCommand}"/>
+                    <MenuItem Header="Save"           Command="{Binding SaveCommand}"       InputGestureText="Ctrl+S"/>
+                    <MenuItem Header="Save as…"       Command="{Binding SaveAsCommand}"/>
                     <Separator/>
-                    <MenuItem Header="▸ EXPORT → PDF"   Command="{Binding ExportPdfCommand}"/>
-                    <MenuItem Header="▸ EXPORT → EPUB"  Command="{Binding ExportEpubCommand}"/>
+                    <MenuItem Header="Export as PDF"   Command="{Binding ExportPdfCommand}"/>
+                    <MenuItem Header="Export as EPUB"  Command="{Binding ExportEpubCommand}"/>
                     <Separator/>
-                    <MenuItem Header="▸ PRINT"          Command="{Binding PrintCommand}"      InputGestureText="Ctrl+P"/>
+                    <MenuItem Header="Print…"          Command="{Binding PrintCommand}"      InputGestureText="Ctrl+P"/>
                 </MenuItem>
 
-                <MenuItem Header="[ VIEW ]" Foreground="{DynamicResource NeonCyan}"
-                          FontFamily="Consolas" FontSize="12" FontWeight="Bold">
-                    <MenuItem Header="▸ TOGGLE THEME"      Command="{Binding ToggleThemeCommand}"/>
-                    <MenuItem Header="▸ COVER EDITOR…"     Command="{Binding OpenCoverEditorCommand}"/>
-                    <MenuItem Header="▸ LIBRARY / DB…"     Command="{Binding OpenLibraryCommand}"/>
-                    <MenuItem Header="▸ REVISION HISTORY…" Command="{Binding OpenRevisionsCommand}"/>
+                <MenuItem Header="_View" Foreground="{DynamicResource NeonCyan}"
+                          FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold">
+                    <MenuItem Header="Switch theme"      Command="{Binding ToggleThemeCommand}"/>
+                    <MenuItem Header="Edit covers…"     Command="{Binding OpenCoverEditorCommand}"/>
+                    <MenuItem Header="Library…"     Command="{Binding OpenLibraryCommand}"/>
+                    <MenuItem Header="Revision history…" Command="{Binding OpenRevisionsCommand}"/>
                     <Separator/>
-                    <MenuItem Header="▸ 👁 ПРЕДПРОСМОТР КНИГИ" Command="{Binding OpenPreviewCommand}"
+                    <MenuItem Header="Book preview…" Command="{Binding OpenPreviewCommand}"
                               FontWeight="Bold" Foreground="{DynamicResource NeonYellow}"/>
                 </MenuItem>
 
-                <MenuItem Header="[ SETTINGS ]" Foreground="{DynamicResource NeonCyan}"
+                <MenuItem Header="_Settings" Foreground="{DynamicResource NeonCyan}"
                           FontFamily="Consolas" FontSize="12" FontWeight="Bold"
                           Command="{Binding OpenSettingsCommand}"/>
 
 
-                <MenuItem Header="[ ABOUT ]" Foreground="{DynamicResource SecondaryText}"
-                          FontFamily="Consolas" FontSize="12"
+                <MenuItem Header="_About" Foreground="{DynamicResource PrimaryText}"
+                          FontFamily="Segoe UI" FontSize="13"
                           Command="{Binding AboutCommand}"/>
             </Menu>
         </Border>
@@ -82,6 +82,10 @@
                         Content="📕" Foreground="{DynamicResource NeonPink}"/>
                 <Button Style="{StaticResource ToolbarButton}" Command="{Binding ExportEpubCommand}" ToolTip="Export EPUB"
                         Content="📗" Foreground="{DynamicResource NeonCyan}"/>
+                <Button Style="{StaticResource FlatButton}" Margin="6,0,2,0"
+                        Command="{Binding OpenCoverEditorCommand}" Content="Covers" ToolTip="Edit front and back covers"/>
+                <Button Style="{StaticResource FlatButton}" Margin="2,0,2,0"
+                        Command="{Binding OpenPreviewCommand}" Content="Preview" ToolTip="Read the book preview"/>
                 <Separator Width="1" Height="20" Margin="4,0"/>
 
                 <!-- Text formatting -->
@@ -191,7 +195,7 @@
                     <Border DockPanel.Dock="Top" Padding="10,8,10,6"
                             BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1">
                         <StackPanel>
-                            <TextBlock Text="// CHAPTERS" Foreground="{DynamicResource AccentText}"
+                            <TextBlock Text="CHAPTERS" Foreground="{DynamicResource AccentText}"
                                        FontFamily="Consolas" FontSize="10" FontWeight="Bold"
                                        Effect="{StaticResource SubGlow}"/>
                             <TextBox Text="{Binding BookTitle, UpdateSourceTrigger=PropertyChanged}"
@@ -212,7 +216,7 @@
                             Background="{DynamicResource PanelBackground}">
                         <WrapPanel>
                             <Button Style="{StaticResource FlatButton}" Command="{Binding AddChapterCommand}"
-                                    Content="+ NEW" Padding="8,4" Foreground="{DynamicResource NeonCyan}"/>
+                                    Content="+ Add chapter" Padding="8,4" Foreground="{DynamicResource NeonCyan}"/>
                             <Button Style="{StaticResource ToolbarButton}" Command="{Binding MoveChapterUpCommand}"   Content="↑"/>
                             <Button Style="{StaticResource ToolbarButton}" Command="{Binding MoveChapterDownCommand}" Content="↓"/>
                             <Button Style="{StaticResource ToolbarButton}" Command="{Binding DeleteChapterCommand}"

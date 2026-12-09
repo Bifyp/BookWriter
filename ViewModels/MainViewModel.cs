@@ -405,15 +405,8 @@ namespace BookWriter.ViewModels
 
         private void ExecuteAbout(object? _)
         {
-            MessageBox.Show(
-                "BOOKWRITER v2.0\n\n" +
-                "► Редактор книг с cyberpunk-интерфейсом\n" +
-                "► SQLite библиотека\n" +
-                "► Экспорт PDF (A4/A5) и EPUB\n" +
-                "► Предпросмотр книги\n" +
-                "► Автосохранение + краш-репорты\n\n" +
-                "© 2024",
-                "// ABOUT", MessageBoxButton.OK, MessageBoxImage.Information);
+            var dialog = new Views.AboutWindow { Owner = Application.Current.MainWindow };
+            dialog.ShowDialog();
         }
 
         private bool ConfirmDiscard()

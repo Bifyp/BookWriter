@@ -1,0 +1,37 @@
+<Window x:Class="BookWriter.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About BookWriter" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource PrimaryText}" FontFamily="Segoe UI"
+        Language="en-US">
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            Background="{DynamicResource CardBackground}" CornerRadius="10"
+            Padding="26" Margin="18">
+        <StackPanel>
+            <TextBlock Foreground="{DynamicResource AccentText}" FontFamily="Consolas"
+                       FontSize="12" Text="BIFYP DEV  /  DESKTOP APP"/>
+            <TextBlock Text="BookWriter" FontSize="34" FontWeight="SemiBold" Margin="0,8,0,2"/>
+            <TextBlock Text="CYBER EDITION · V2.0" FontSize="11" FontFamily="Consolas"
+                       Foreground="{DynamicResource SecondaryText}"/>
+            <TextBlock Text="A Windows writing studio for drafting long-form manuscripts, organising chapters, editing covers, and exporting books to PDF and EPUB."
+                       TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,18,0,18"/>
+            <Separator Margin="0,0,0,15"/>
+            <TextBlock Text="BUILT BY" FontSize="11" FontFamily="Consolas"
+                       Foreground="{DynamicResource SecondaryText}"/>
+            <TextBlock Text="Bohdan Mykytenko · Bifyp Dev" FontSize="17" FontWeight="SemiBold"
+                       Margin="0,5,0,4"/>
+            <TextBlock Text="Full-stack developer building desktop tools, web apps and Telegram integrations."
+                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" FontSize="13"/>
+            <WrapPanel Margin="0,17,0,0">
+                <Button Style="{StaticResource FlatButton}" Content="Portfolio" Click="Portfolio_Click" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource FlatButton}" Content="Source on GitHub" Click="GitHub_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="LinkError" TextWrapping="Wrap" Visibility="Collapsed"
+                       Foreground="{DynamicResource SecondaryText}" Margin="0,10,0,0"/>
+            <Button Content="Close" Style="{StaticResource AccentButton}" IsCancel="True"
+                    IsDefault="True" HorizontalAlignment="Right" Margin="0,16,0,0"/>
+        </StackPanel>
+    </Border>
+</Window>

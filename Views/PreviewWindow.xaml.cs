@@ -1,362 +1,347 @@
 using BookWriter.Models;
-using System.Windows;
-using System.Windows.Documents;
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace BookWriter.Views
 {
     public partial class PreviewWindow : Window
     {
-        private readonly Book _book;
-        private readonly List<FlowDocument> _pages = new();
-        private int _currentPage = 0;
+        private static readonly Brush Ink = CreateBrush(0x20, 0x2A, 0x35);
+        private static readonly Brush MutedInk = CreateBrush(0x54, 0x60, 0x6C);
+        private static readonly Brush AccentInk = CreateBrush(0x13, 0x60, 0x59);
+        private static readonly FontFamily ReadingFont = new("Georgia");
+        private static readonly FontFamily InterfaceFont = new("Segoe UI");
+        private readonly List<PreviewSection> _sections = new();
+        private int _selectedSection = -1;
+
+        private sealed record PreviewSection(string Title, Func<FlowDocument> Render);
 
         public PreviewWindow(Book book)
         {
             InitializeComponent();
-            _book = book;
-            Title = $"// PREVIEW — {book.Title}";
-            BuildPages();
-            ShowPage(0);
+            var chapters = book.Chapters.OrderBy(chapter => chapter.Order).ToArray();
+            BookTitleText.Text = book.Title;
+            Title = $"Предпросмотр книги · {book.Title}";
+
+            _sections.Add(new("Передняя обложка", () => BuildCover(book, isFront: true)));
+            _sections.Add(new("Титульный лист", () => BuildTitlePage(book)));
+            _sections.Add(new("Оглавление", () => BuildContents(chapters)));
+            foreach (var chapter in chapters)
+                _sections.Add(new(DisplayTitle(chapter), () => BuildChapter(chapter)));
+            _sections.Add(new("Задняя обложка", () => BuildCover(book, isFront: false)));
+
+            SectionList.ItemsSource = _sections.Select(section => section.Title).ToArray();
+            ShowSection(0);
         }
 
-        private void BuildPages()
+        private void ShowSection(int index)
         {
-            _pages.Clear();
-
-            // ── Page 1: Cover ───────────────────────────────────────────
-            var coverDoc = new FlowDocument { Background = Brushes.Transparent };
-            coverDoc.Blocks.Add(MakeCoverPage(_book));
-            _pages.Add(coverDoc);
-
-            // ── Page 2: Title page ──────────────────────────────────────
-            var titleDoc = new FlowDocument { Background = Brushes.Transparent };
-            titleDoc.Blocks.Add(MakeTitlePage(_book));
-            _pages.Add(titleDoc);
-
-            // ── Page 3: Table of Contents ───────────────────────────────
-            var tocDoc = new FlowDocument { Background = Brushes.Transparent };
-            tocDoc.Blocks.Add(MakeTocPage(_book));
-            _pages.Add(tocDoc);
-
-            // ── Pages: Chapters ─────────────────────────────────────────
-            foreach (var chapter in _book.Chapters.OrderBy(c => c.Order))
-            {
-                var chDoc = new FlowDocument { Background = Brushes.Transparent };
-
-                // Chapter title
-                var titlePara = new Paragraph(new Run(chapter.Title))
-                {
-                    FontSize     = 20,
-                    FontWeight   = FontWeights.Bold,
-                    Foreground   = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                    Margin       = new Thickness(0, 0, 0, 24),
-                    TextAlignment = TextAlignment.Left
-                };
-                chDoc.Blocks.Add(titlePara);
-
-                // Always build fresh FlowDocument from RTF bytes
-                // (chapter.Document is owned by RichTextBox and may have empty Blocks)
-                FlowDocument? freshDoc = null;
-                if (!string.IsNullOrEmpty(chapter.RtfContent))
-                {
-                    try
-                    {
-                        var bytes = Convert.FromBase64String(chapter.RtfContent);
-                        freshDoc = new FlowDocument();
-                        using var ms = new System.IO.MemoryStream(bytes);
-                        var range = new System.Windows.Documents.TextRange(
-                            freshDoc.ContentStart, freshDoc.ContentEnd);
-                        range.Load(ms, System.Windows.DataFormats.Rtf);
-                    }
-                    catch { freshDoc = null; }
-                }
-
-                if (freshDoc != null)
-                {
-                    foreach (var block in freshDoc.Blocks.ToList())
-                    {
-                        if (block is Paragraph p)
-                        {
-                            var copy = new Paragraph
-                            {
-                                FontSize      = 13,
-                                Foreground    = new SolidColorBrush(Color.FromRgb(200, 230, 255)),
-                                LineHeight     = 22,
-                                Margin        = new Thickness(0, 0, 0, 8),
-                                TextAlignment = TextAlignment.Justify
-                            };
-                            foreach (var inline in p.Inlines.ToList())
-                            {
-                                if (inline is Run r)
-                                    copy.Inlines.Add(new Run(r.Text)
-                                    {
-                                        FontWeight = r.FontWeight,
-                                        FontStyle  = r.FontStyle,
-                                        Foreground = new SolidColorBrush(Color.FromRgb(200, 230, 255))
-                                    });
-                            }
-                            chDoc.Blocks.Add(copy);
-                        }
-                    }
-                }
-
-                if (!chDoc.Blocks.Any())
-                    chDoc.Blocks.Add(new Paragraph(new Run("[ Глава пуста ]"))
-                    {
-                        Foreground = new SolidColorBrush(Color.FromRgb(58, 96, 128)),
-                        FontStyle  = FontStyles.Italic,
-                        FontSize   = 12
-                    });
-
-                _pages.Add(chDoc);
-            }
-
-            // ── Last page: Back cover ───────────────────────────────────
-            var backDoc = new FlowDocument { Background = Brushes.Transparent };
-            backDoc.Blocks.Add(MakeBackCoverPage(_book));
-            _pages.Add(backDoc);
-        }
-
-        private void ShowPage(int index)
-        {
-            if (index < 0 || index >= _pages.Count) return;
-            _currentPage = index;
-            PageViewer.Document = _pages[index];
-            PageInfo.Text = $"Страница {index + 1} из {_pages.Count}";
+            if (index < 0 || index >= _sections.Count || index == _selectedSection) return;
+            _selectedSection = index;
+            PageViewer.Document = _sections[index].Render();
+            PageInfo.Text = $"Раздел {index + 1} из {_sections.Count}";
             PrevBtn.IsEnabled = index > 0;
-            NextBtn.IsEnabled = index < _pages.Count - 1;
-            PrevBtn.Opacity = index > 0 ? 1 : 0.3;
-            NextBtn.Opacity = index < _pages.Count - 1 ? 1 : 0.3;
+            NextBtn.IsEnabled = index < _sections.Count - 1;
+
+            if (SectionList.SelectedIndex != index)
+                SectionList.SelectedIndex = index;
+            if (SectionList.SelectedItem is { } selectedItem)
+                SectionList.ScrollIntoView(selectedItem);
+
+            // The page owns a single ScrollViewer. Reset it after the new document is laid out.
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (_selectedSection == index)
+                    FindVisualDescendant<ScrollViewer>(PageViewer)?.ScrollToHome();
+            }));
         }
 
-        // ── Page builders ─────────────────────────────────────────────
-
-        private static Section MakeCoverPage(Book book)
+        private static T? FindVisualDescendant<T>(DependencyObject source) where T : DependencyObject
         {
-            var sec = new Section();
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(source); i++)
+            {
+                var child = VisualTreeHelper.GetChild(source, i);
+                if (child is T result) return result;
+                if (FindVisualDescendant<T>(child) is { } descendant) return descendant;
+            }
+            return null;
+        }
 
-            var hasCover = book.Cover.GetFrontCoverBytes() != null;
+        private static FlowDocument NewPage() => new()
+        {
+            Background = Brushes.Transparent,
+            Foreground = Ink,
+            FontFamily = ReadingFont,
+            FontSize = 16,
+            PagePadding = new Thickness(44, 37, 44, 44)
+        };
 
-            // Cover visual - gradient box if no image
-            var coverPara = new Paragraph { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 60, 0, 40) };
-
-            if (hasCover)
+        private static FlowDocument BuildChapter(Chapter chapter)
+        {
+            var page = NewPage();
+            bool loaded = false;
+            if (!string.IsNullOrWhiteSpace(chapter.RtfContent))
             {
                 try
                 {
-                    var bytes = book.Cover.GetFrontCoverBytes()!;
-                    var img   = new System.Windows.Controls.Image
-                    {
-                        Width  = 300,
-                        Height = 420,
-                        Stretch = Stretch.Uniform
-                    };
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.StreamSource    = new System.IO.MemoryStream(bytes);
-                    bmp.CacheOption     = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.EndInit();
-                    img.Source = bmp;
-                    coverPara.Inlines.Add(new InlineUIContainer(img));
+                    using var bytes = new MemoryStream(Convert.FromBase64String(chapter.RtfContent));
+                    var range = new TextRange(page.ContentStart, page.ContentEnd);
+                    range.Load(bytes, DataFormats.Rtf);
+                    loaded = HasVisibleContent(page, range.Text);
                 }
-                catch { hasCover = false; }
+                catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException)
+                {
+                    // Older or damaged projects should still be navigable.
+                    page = NewPage();
+                }
             }
 
-            if (!hasCover)
+            // New unsaved chapters can have a live document but no serialized RTF yet.
+            // Copy via RTF instead of moving elements out of the editor document.
+            if (!loaded && chapter.Document is { } live)
             {
-                var box = new System.Windows.Controls.Border
+                try
                 {
-                    Width = 280, Height = 400,
-                    Background = new LinearGradientBrush(
-                        Color.FromRgb(6, 78, 59),
-                        Color.FromRgb(4, 6, 14),
-                        90),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(4)
-                };
-                var sp = new System.Windows.Controls.StackPanel
+                    using var buffer = new MemoryStream();
+                    new TextRange(live.ContentStart, live.ContentEnd).Save(buffer, DataFormats.Rtf);
+                    buffer.Position = 0;
+                    var copy = NewPage();
+                    var range = new TextRange(copy.ContentStart, copy.ContentEnd);
+                    range.Load(buffer, DataFormats.Rtf);
+                    if (HasVisibleContent(copy, range.Text))
+                    {
+                        page = copy;
+                        loaded = true;
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException)
                 {
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(30)
-                };
-                sp.Children.Add(new System.Windows.Controls.TextBlock
-                {
-                    Text = book.Title,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 22, FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                    TextWrapping = TextWrapping.Wrap,
-                    TextAlignment = TextAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 16)
-                });
-                sp.Children.Add(new System.Windows.Controls.TextBlock
-                {
-                    Text = book.Author,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 14,
-                    Foreground = new SolidColorBrush(Color.FromRgb(122, 168, 152)),
-                    TextAlignment = TextAlignment.Center
-                });
-                box.Child = sp;
-                coverPara.Inlines.Add(new InlineUIContainer(box));
+                    // Show an empty-state message rather than abandoning the entire preview.
+                }
             }
 
-            sec.Blocks.Add(coverPara);
-            return sec;
+            if (loaded)
+            {
+                // Dark editor theme colors are serialized into some RTF files. Reset colors
+                // for this paper preview without changing lists, formatting or the source RTF.
+                foreach (var block in page.Blocks)
+                    NormalizePaperColors(block);
+            }
+            else
+            {
+                page.Blocks.Clear();
+                var note = string.IsNullOrWhiteSpace(chapter.RtfContent)
+                    ? "Текста в этой главе пока нет."
+                    : "Не удалось показать текст этой главы.";
+                var placeholder = Line(note, 15, MutedInk);
+                placeholder.FontStyle = FontStyles.Italic;
+                page.Blocks.Add(placeholder);
+            }
+
+            var heading = Line(DisplayTitle(chapter), 29, Ink, weight: FontWeights.SemiBold);
+            heading.Margin = new Thickness(0, 0, 0, 25);
+            if (page.Blocks.FirstBlock is { } firstBlock)
+                page.Blocks.InsertBefore(firstBlock, heading);
+            else
+                page.Blocks.Add(heading);
+            return page;
         }
 
-        private static Section MakeTitlePage(Book book)
+        private static bool HasVisibleContent(FlowDocument document, string text)
+            => !string.IsNullOrWhiteSpace(text) || document.Blocks.Any(ContainsEmbeddedContent);
+
+        private static bool ContainsEmbeddedContent(DependencyObject node)
+            => node is BlockUIContainer or InlineUIContainer
+                || LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>().Any(ContainsEmbeddedContent);
+
+        private static void NormalizePaperColors(DependencyObject node)
         {
-            var sec = new Section();
-
-            sec.Blocks.Add(new Paragraph(new Run(book.Author))
+            if (node is TextElement text)
             {
-                FontSize = 14, TextAlignment = TextAlignment.Center,
-                Foreground = new SolidColorBrush(Color.FromRgb(122, 168, 152)),
-                Margin = new Thickness(0, 120, 0, 16)
-            });
+                text.ClearValue(TextElement.ForegroundProperty);
+                text.ClearValue(TextElement.BackgroundProperty);
+            }
+            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+                NormalizePaperColors(child);
+        }
 
-            sec.Blocks.Add(new Paragraph(new Run(book.Title))
-            {
-                FontSize = 28, FontWeight = FontWeights.Bold,
-                TextAlignment = TextAlignment.Center,
-                Foreground = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                Margin = new Thickness(0, 0, 0, 24)
-            });
-
+        private static FlowDocument BuildTitlePage(Book book)
+        {
+            var page = NewPage();
+            var title = Line(book.Title, 36, Ink, TextAlignment.Center, FontWeights.SemiBold);
+            title.Margin = new Thickness(0, 55, 0, 18);
+            page.Blocks.Add(title);
+            if (!string.IsNullOrWhiteSpace(book.Author))
+                page.Blocks.Add(Line(book.Author, 21, AccentInk, TextAlignment.Center));
             if (!string.IsNullOrWhiteSpace(book.Description))
-                sec.Blocks.Add(new Paragraph(new Run(book.Description))
-                {
-                    FontSize = 12, FontStyle = FontStyles.Italic,
-                    TextAlignment = TextAlignment.Center,
-                    Foreground = new SolidColorBrush(Color.FromRgb(122, 168, 152)),
-                    Margin = new Thickness(60, 0, 60, 0)
-                });
-
-            if (!string.IsNullOrWhiteSpace(book.Publisher))
-                sec.Blocks.Add(new Paragraph(new Run(book.Publisher))
-                {
-                    FontSize = 11, TextAlignment = TextAlignment.Center,
-                    Foreground = new SolidColorBrush(Color.FromRgb(58, 96, 128)),
-                    Margin = new Thickness(0, 40, 0, 0)
-                });
-
-            sec.Blocks.Add(new Paragraph(new Run(book.CreatedDate.Year.ToString()))
             {
-                FontSize = 11, TextAlignment = TextAlignment.Center,
-                Foreground = new SolidColorBrush(Color.FromRgb(58, 96, 128))
-            });
-
-            return sec;
+                var description = Line(book.Description, 17, MutedInk, TextAlignment.Center);
+                description.Margin = new Thickness(10, 30, 10, 20);
+                page.Blocks.Add(description);
+            }
+            string publication = string.IsNullOrWhiteSpace(book.Publisher)
+                ? book.CreatedDate.Year.ToString()
+                : $"{book.Publisher} · {book.CreatedDate.Year}";
+            var imprint = Line(publication, 14, MutedInk, TextAlignment.Center);
+            imprint.Margin = new Thickness(0, 32, 0, 0);
+            page.Blocks.Add(imprint);
+            return page;
         }
 
-        private static Section MakeTocPage(Book book)
+        private FlowDocument BuildContents(IReadOnlyList<Chapter> chapters)
         {
-            var sec = new Section();
+            var page = NewPage();
+            page.Blocks.Add(Line("Оглавление", 30, Ink, weight: FontWeights.SemiBold));
+            if (chapters.Count == 0)
+                page.Blocks.Add(Line("В этой книге пока нет глав.", 16, MutedInk));
 
-            sec.Blocks.Add(new Paragraph(new Run("ОГЛАВЛЕНИЕ"))
+            for (int i = 0; i < chapters.Count; i++)
             {
-                FontSize = 18, FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                Margin = new Thickness(0, 40, 0, 32),
-                TextAlignment = TextAlignment.Left
-            });
-
-            int pageNum = 4; // start after cover+title+toc
-            foreach (var ch in book.Chapters.OrderBy(c => c.Order))
-            {
-                var row = new Paragraph { Margin = new Thickness(0, 0, 0, 12) };
-
-                // Chapter title
-                row.Inlines.Add(new Run(ch.Title)
+                var sectionIndex = i + 3;
+                var link = new Hyperlink(new Run($"{i + 1:00}   {DisplayTitle(chapters[i])}"))
                 {
-                    Foreground = new SolidColorBrush(Color.FromRgb(200, 230, 255)),
-                    FontSize   = 12
-                });
-
-                // Dots
-                row.Inlines.Add(new Run("  ····················  ")
-                {
-                    Foreground = new SolidColorBrush(Color.FromRgb(30, 52, 72)),
-                    FontSize   = 10
-                });
-
-                // Page number
-                row.Inlines.Add(new Run(pageNum.ToString())
-                {
-                    Foreground = new SolidColorBrush(Color.FromRgb(0, 255, 204)),
-                    FontSize   = 12
-                });
-
-                sec.Blocks.Add(row);
-                pageNum++;
+                    Foreground = AccentInk,
+                    FontSize = 17,
+                    Cursor = Cursors.Hand
+                };
+                link.Click += (_, _) => ShowSection(sectionIndex);
+                page.Blocks.Add(new Paragraph(link) { Margin = new Thickness(0, 4, 0, 9) });
             }
-
-            return sec;
+            return page;
         }
 
-        private static Section MakeBackCoverPage(Book book)
+        private static FlowDocument BuildCover(Book book, bool isFront)
         {
-            var sec = new Section();
-
-            var hasCover = book.Cover.GetBackCoverBytes() != null;
-            var coverPara = new Paragraph { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 40, 0, 30) };
-
-            if (hasCover)
+            var page = NewPage();
+            var picture = TryLoadCover(book.Cover, isFront);
+            if (picture is not null)
             {
-                try
+                var illustration = new Image
                 {
-                    var bytes = book.Cover.GetBackCoverBytes()!;
-                    var img   = new System.Windows.Controls.Image { Width = 300, Height = 420, Stretch = Stretch.Uniform };
-                    var bmp   = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.StreamSource = new System.IO.MemoryStream(bytes);
-                    bmp.CacheOption  = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.EndInit();
-                    img.Source = bmp;
-                    coverPara.Inlines.Add(new InlineUIContainer(img));
-                }
-                catch { hasCover = false; }
-            }
-
-            if (!hasCover)
-            {
-                // Description block
-                if (!string.IsNullOrWhiteSpace(book.Description))
-                    sec.Blocks.Add(new Paragraph(new Run($"\"{book.Description}\""))
-                    {
-                        FontSize = 14, FontStyle = FontStyles.Italic,
-                        TextAlignment = TextAlignment.Center,
-                        Foreground = new SolidColorBrush(Color.FromRgb(122, 168, 152)),
-                        Margin = new Thickness(40, 80, 40, 40)
-                    });
-
-                sec.Blocks.Add(new Paragraph(new Run(book.Title))
+                    Source = picture,
+                    MaxWidth = 315,
+                    MaxHeight = 425,
+                    Stretch = Stretch.Uniform
+                };
+                page.Blocks.Add(new Paragraph(new InlineUIContainer(illustration))
                 {
-                    FontSize = 16, FontWeight = FontWeights.Bold,
                     TextAlignment = TextAlignment.Center,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0, 255, 204))
+                    Margin = new Thickness(0, 0, 0, 18)
                 });
-
-                sec.Blocks.Add(new Paragraph(new Run(book.Author))
-                {
-                    FontSize = 12, TextAlignment = TextAlignment.Center,
-                    Foreground = new SolidColorBrush(Color.FromRgb(122, 168, 152)),
-                    Margin = new Thickness(0, 8, 0, 0)
-                });
-                return sec;
+                page.Blocks.Add(Line(book.Title, 24, Ink, TextAlignment.Center, FontWeights.SemiBold));
+                return page;
             }
 
-            sec.Blocks.Add(coverPara);
-            return sec;
+            var card = new Border
+            {
+                Width = 260,
+                MinHeight = 300,
+                Padding = new Thickness(20, 34, 20, 34),
+                CornerRadius = new CornerRadius(8),
+                Background = new LinearGradientBrush(Color.FromRgb(19, 53, 65), Color.FromRgb(14, 23, 38), 130),
+                BorderBrush = CreateBrush(0x42, 0x80, 0x7F),
+                BorderThickness = new Thickness(1)
+            };
+            var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(new TextBlock
+            {
+                Text = isFront ? "ПЕРЕДНЯЯ ОБЛОЖКА" : "ЗАДНЯЯ ОБЛОЖКА",
+                Foreground = CreateBrush(0x8B, 0xDE, 0xD4),
+                FontFamily = InterfaceFont, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 17)
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = book.Title, Foreground = Brushes.White,
+                FontSize = 28, FontFamily = ReadingFont, TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center
+            });
+            var note = isFront ? book.Author : book.Description;
+            if (!string.IsNullOrWhiteSpace(note))
+                content.Children.Add(new TextBlock
+                {
+                    Text = note, Foreground = CreateBrush(0xCF, 0xE5, 0xE7),
+                    FontSize = 15, FontFamily = ReadingFont, TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 16, 0, 0)
+                });
+            card.Child = content;
+            page.Blocks.Add(new Paragraph(new InlineUIContainer(card)) { TextAlignment = TextAlignment.Center });
+            return page;
         }
 
-        private void PrevPage_Click(object s, RoutedEventArgs e) => ShowPage(_currentPage - 1);
-        private void NextPage_Click(object s, RoutedEventArgs e) => ShowPage(_currentPage + 1);
-        private void Close_Click(object s, RoutedEventArgs e)    => Close();
+        private static BitmapImage? TryLoadCover(Cover cover, bool isFront)
+        {
+            try
+            {
+                var bytes = isFront ? cover.GetFrontCoverBytes() : cover.GetBackCoverBytes();
+                if (bytes is null || bytes.Length == 0) return null;
+                using var stream = new MemoryStream(bytes, writable: false);
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.DecodePixelWidth = 700;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                return bitmap;
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or FormatException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                return null;
+            }
+        }
+
+        private static Paragraph Line(string text, double size, Brush color,
+            TextAlignment alignment = TextAlignment.Left, FontWeight? weight = null)
+            => new(new Run(text))
+            {
+                FontSize = size, Foreground = color, TextAlignment = alignment,
+                FontWeight = weight ?? FontWeights.Normal, Margin = new Thickness(0, 0, 0, 14)
+            };
+
+        private static SolidColorBrush CreateBrush(byte red, byte green, byte blue)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static string DisplayTitle(Chapter chapter)
+            => string.IsNullOrWhiteSpace(chapter.Title) ? "Глава без названия" : chapter.Title;
+
+        private void SetZoom(double zoom)
+        {
+            PageViewer.Zoom = Math.Clamp(zoom, PageViewer.MinZoom, PageViewer.MaxZoom);
+            ZoomLabel.Content = $"{PageViewer.Zoom:0}%";
+        }
+
+        private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+            => ShowSection(SectionList.SelectedIndex);
+        private void PrevPage_Click(object sender, RoutedEventArgs e) => ShowSection(_selectedSection - 1);
+        private void NextPage_Click(object sender, RoutedEventArgs e) => ShowSection(_selectedSection + 1);
+        private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetZoom(PageViewer.Zoom - PageViewer.ZoomIncrement);
+        private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetZoom(PageViewer.Zoom + PageViewer.ZoomIncrement);
+        private void ResetZoom_Click(object sender, RoutedEventArgs e) => SetZoom(100);
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+                Close();
+            else if (Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey == Key.Left)
+                ShowSection(_selectedSection - 1);
+            else if (Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey == Key.Right)
+                ShowSection(_selectedSection + 1);
+            else
+                return;
+
+            e.Handled = true;
+        }
     }
 }
