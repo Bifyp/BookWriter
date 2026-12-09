@@ -84,7 +84,7 @@ public sealed class ManuscriptImportService
     private static FlowDocument ReadRtf(Stream source)
     {
         Span<byte> signature = stackalloc byte[5];
-        if (source.ReadAtLeast(signature, signature.Length, throwIfEndOfStream: false) != signature.Length ||
+        if (source.ReadAtLeast(signature, signature.Length, false) != signature.Length ||
             !signature.SequenceEqual("{\\rtf"u8))
             throw new InvalidDataException("Не удалось распознать формат RTF.");
 
