@@ -7,6 +7,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../BookWriter.csproj" />
+    <Compile Include="../Models/Book.cs" Link="Models/Book.cs" />
+    <Compile Include="../Models/Chapter.cs" Link="Models/Chapter.cs" />
+    <Compile Include="../Models/Cover.cs" Link="Models/Cover.cs" />
+    <Compile Include="../Services/ManuscriptImportService.cs" Link="Services/ManuscriptImportService.cs" />
+    <Compile Include="../Services/BookProjectService.cs" Link="Services/BookProjectService.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>
